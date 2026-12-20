@@ -229,29 +229,68 @@ function Rings() {
   );
 }
 
-/* ---------- hero group: helix + capsules + rings, follows mouse and scroll ---------- */
+/* ---------- DNA journey: helix + capsules + rings travel with the page ---------- */
 
-function HeroObjects({ compact }: { compact: boolean }) {
+/** How far (in viewport heights) the hero pose lasts before the helix moves into the background. */
+const HERO_END = 0.45;
+const AMBIENT_START = 1.25;
+/** Viewport heights per crossing from one side of the page to the other. */
+const CROSS_EVERY = 3.2;
+
+/**
+ * Hero: big and bright on the right.
+ * After the hero: it sinks back into the fog (so text stays readable), weaves
+ * between the left and right edges as you scroll, and twists with the scroll.
+ */
+function DnaJourney({ compact, startAmbient }: { compact: boolean; startAmbient: boolean }) {
   const group = useRef<THREE.Group>(null);
   const helix = useRef<THREE.Group>(null);
+  const orbit = useRef<THREE.Group>(null);
+  const spin = useRef(0);
   const reduce = useReducedMotion();
+  const depthPoint = useMemo(() => new THREE.Vector3(), []);
 
-  useFrame((_, delta) => {
+  useFrame((state, delta) => {
     const g = group.current;
-    if (!g || !helix.current) return;
+    if (!g || !helix.current || !orbit.current) return;
     const dt = Math.min(delta, 0.05);
-    const t = scroll.y / scroll.vh; // viewport heights scrolled
-    g.visible = t < 1.6;
-    // phones: lower right, under the text; desktop: right half
-    const baseX = compact ? 1.5 : 2.9;
-    const baseY = compact ? -3.1 : -0.25;
-    g.position.x = THREE.MathUtils.damp(g.position.x, baseX + pointer.x * 0.25, 3, dt);
-    g.position.y = THREE.MathUtils.damp(g.position.y, baseY + t * 4.2, 5, dt);
-    g.rotation.x = THREE.MathUtils.damp(g.rotation.x, -pointer.y * 0.15, 3, dt);
-    g.rotation.z = 0.35;
-    if (!reduce) helix.current.rotation.y += dt * 0.45;
-    const s = (compact ? 0.55 : 0.8) * (1 - Math.min(t, 1) * 0.25);
-    g.scale.setScalar(s);
+    // viewport heights scrolled; sub-pages start already in the background pose
+    const t = scroll.y / scroll.vh + (startAmbient ? AMBIENT_START : 0);
+    const k = THREE.MathUtils.smoothstep(t, HERO_END, AMBIENT_START); // 0 = hero, 1 = background
+
+    // Which side of the page: +1 right, -1 left, with quick crossings in between.
+    const wave = Math.cos((Math.max(t - AMBIENT_START, 0) / CROSS_EVERY) * Math.PI);
+    const side = Math.tanh(wave * 2.6) / Math.tanh(2.6);
+
+    // Deep in the fog it turns into a soft watermark, so text on top stays easy to read.
+    const z = THREE.MathUtils.lerp(0, -7, k);
+    const halfW = state.viewport.getCurrentViewport(state.camera, depthPoint.set(0, 0, z)).width / 2;
+
+    const hero = { x: compact ? 1.5 : 2.9, y: compact ? -3.1 : -0.25 };
+    // near the page edges, where there is the least text
+    const away = { x: side * halfW * (compact ? 0.6 : 0.78), y: Math.sin(t * 0.7) * 0.6 };
+
+    const tx = THREE.MathUtils.lerp(hero.x, away.x, k) + pointer.x * 0.25;
+    const ty = THREE.MathUtils.lerp(hero.y, away.y, k);
+    const tz = z;
+    const tilt = 0.35 * THREE.MathUtils.lerp(1, side, k);
+    // bigger when far away, so it keeps its size on screen
+    const s = (compact ? 0.55 : 0.8) * THREE.MathUtils.lerp(1, 1.5, k);
+
+    // Under reduced motion the canvas only draws on demand, so jump straight to the pose.
+    const follow = (cur: number, target: number, speed: number) =>
+      reduce ? target : THREE.MathUtils.damp(cur, target, speed, dt);
+
+    g.position.set(follow(g.position.x, tx, 2.5), follow(g.position.y, ty, 3), follow(g.position.z, tz, 3));
+    g.rotation.x = follow(g.rotation.x, -pointer.y * 0.15, 3);
+    g.rotation.z = follow(g.rotation.z, tilt, 2.5);
+    g.scale.setScalar(follow(g.scale.x, s, 3));
+
+    // The helix twists as you scroll (reads as climbing), plus a slow idle turn.
+    if (!reduce) spin.current += dt * 0.35;
+    helix.current.rotation.y = follow(helix.current.rotation.y, spin.current + t * 1.5, 6);
+    // Capsules circle the helix as you scroll.
+    orbit.current.rotation.y = follow(orbit.current.rotation.y, t * 0.9, 4);
   });
 
   return (
@@ -260,7 +299,9 @@ function HeroObjects({ compact }: { compact: boolean }) {
         <Helix />
       </group>
       <Rings />
-      <Capsules count={compact ? 5 : 9} />
+      <group ref={orbit}>
+        <Capsules count={compact ? 5 : 9} />
+      </group>
     </group>
   );
 }
@@ -279,7 +320,7 @@ function CameraRig() {
 /** Fixed full-page canvas. Text stays in real HTML on top of it. */
 export default function BackgroundScene() {
   const compact = useCompact();
-  // The helix + capsules belong to the home page hero only.
+  // The helix travels with every page; only the home page opens on the big hero pose.
   const isHome = usePathname() === "/";
   const [inHero, setInHero] = useState(true);
 
@@ -302,7 +343,7 @@ export default function BackgroundScene() {
       <StudioLights />
       <CameraRig />
       <Molecules count={compact ? 28 : 60} />
-      {isHome && <HeroObjects compact={compact} />}
+      <DnaJourney compact={compact} startAmbient={!isHome} />
       {!compact && isHome && (
         <EffectComposer enabled={inHero} multisampling={0}>
           <Bloom mipmapBlur intensity={0.7} luminanceThreshold={1} luminanceSmoothing={0.2} />

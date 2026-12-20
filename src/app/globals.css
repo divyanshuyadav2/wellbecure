@@ -1,0 +1,122 @@
+@import "tailwindcss";
+
+/* Brand tokens. Change colours here to re-theme the whole site. */
+@theme {
+  --color-ink: #0b2540;
+  --color-muted: #48607d;
+  --color-paper: #f4f9fc;
+  --color-brand: #0369a1;
+  --color-brand-bright: #0ea5e9;
+  --color-aqua: #0f766e;
+  --color-aqua-bright: #14b8a6;
+  --color-accent: #f26522;
+  --color-accent-strong: #c2410c;
+  --font-display: var(--font-sora);
+  --font-sans: var(--font-inter);
+}
+
+html {
+  overflow-x: clip;
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  overflow-x: clip;
+}
+
+::selection {
+  background: #bae6fd;
+  color: var(--color-ink);
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-brand-bright);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+/* Frosted card. No backdrop blur here: blurring large areas is expensive to paint on phones. */
+@utility glass {
+  background: rgb(255 255 255 / 0.8);
+  border: 1px solid rgb(255 255 255 / 0.9);
+  box-shadow: 0 18px 50px -20px rgb(3 105 161 / 0.35);
+}
+
+/* Real backdrop blur, kept for the small floating bars only. */
+@utility glass-blur {
+  background: rgb(255 255 255 / 0.72);
+  border: 1px solid rgb(255 255 255 / 0.9);
+  box-shadow: 0 18px 50px -20px rgb(3 105 161 / 0.35);
+  backdrop-filter: blur(14px) saturate(1.4);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+}
+
+/* Soft colour glow. Set the colour with style={{ "--glow": "#0ea5e9" }}. */
+@utility glow {
+  background: radial-gradient(closest-side, var(--glow, #38bdf8), transparent);
+}
+
+@utility text-gradient {
+  background: linear-gradient(100deg, #0369a1 0%, #0891b2 45%, #0d9488 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Depth layers inside <Tilt> cards. */
+@utility pop-1 {
+  transform: translateZ(30px);
+}
+@utility pop-2 {
+  transform: translateZ(60px);
+}
+@utility preserve-3d {
+  transform-style: preserve-3d;
+}
+
+/* Shown instead of the 3D background when WebGL is not available. */
+.hero-fallback {
+  background:
+    radial-gradient(40rem 30rem at 80% 25%, rgb(14 165 233 / 0.22), transparent 70%),
+    radial-gradient(30rem 24rem at 10% 70%, rgb(20 184 166 / 0.18), transparent 70%),
+    var(--color-paper);
+}
+
+@keyframes marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+.marquee {
+  animation: marquee 38s linear infinite;
+}
+.marquee-wrap:hover .marquee {
+  animation-play-state: paused;
+}
+
+@keyframes float-y {
+  50% {
+    transform: translateY(-10px);
+  }
+}
+.float-y {
+  animation: float-y 5s ease-in-out infinite;
+}
+
+dialog::backdrop {
+  background: rgb(11 37 64 / 0.45);
+  backdrop-filter: blur(6px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee,
+  .float-y {
+    animation: none;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
+}
